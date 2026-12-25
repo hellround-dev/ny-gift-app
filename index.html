@@ -148,9 +148,9 @@
 <div class="toast" id="toast"></div>
 <script>
     const tg = window.Telegram ? window.Telegram.WebApp : null;
-    const isTg = Boolean(tg && tg.platform && tg.platform !==
+    const isTg = Boolean(tg && tg.platform && tg.platform !== 'unknown');
     if (tg) { tg.ready(); tg.expand(); }
-
+    
     const urlParams = new URLSearchParams(window.location.search);
     let points = parseInt(urlParams.get('pts')) || 0;
     let doneTasks = (urlParams.get('done') || '').split(',').filter(Boolean);
