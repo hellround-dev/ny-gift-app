@@ -147,8 +147,8 @@
 </div>
 <div class="toast" id="toast"></div>
 <script>
-    const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
-    const isTg = Boolean(tg && tg.initData);
+    const tg = window.Telegram ? window.Telegram.WebApp : null;
+    const isTg = Boolean(tg && tg.platform && tg.platform !==
     if (tg) { tg.ready(); tg.expand(); }
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -191,8 +191,12 @@
     }
 
     function sendToBot(payload) {
-        if (isTg) { tg.sendData(JSON.stringify(payload)); }
-        else { renderAll(); }
+        if (tg && typeof tg.sendData === 'function') {
+            tg.sendData(JSON.stringify(payload));
+        } else {
+            alert("Ошибка: Telegram WebApp API не загрузился!");
+            renderAll();
+        }
     }
 
     function renderAll() {
