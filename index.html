@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Новогодний квест</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --accent: #f43f5e;
+            --gold: #fbbf24;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; user-select: none; }
+        body { background: var(--bg); color: var(--text); padding: 14px; min-height: 100vh; overflow-x: hidden; }
+        .snowflake { position: fixed; top: -10px; color: #fff; opacity: 0.4; pointer-events: none; animation: fall linear infinite; z-index: 0; }
+        @keyframes fall { to { transform: translateY(105vh); } }
+        .container { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; }
+        .header {
+            background: linear-gradient(135deg, #be123c, #881337);
+            padding: 16px; border-radius: 20px; text-align: center;
+            box-shadow: 0 10px 25px rgba(190, 18, 60, 0.3); margin-bottom: 12px;
+        }
+        .header h1 { font-size: 18px; margin-bottom: 6px; }
+        .balance { font-size: 28px; font-weight: 800; color: var(--gold); }
+        .balance span { font-size: 15px; font-weight: 500; color: #ffe4e6; }
+        .tabs { display: flex; gap: 6px; margin-bottom: 14px; background: var(--card); padding: 5px; border-radius: 14px; }
+        .tab {
+            flex: 1; padding: 9px 4px; border: none; border-radius: 10px; background: transparent;
+            color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer; transition: 0.2s;
+        }
+        .tab.active { background: var(--accent); color: white; }
+        .section { display: none; }
+        .section.active { display: block; }
+        .card {
+            background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 10px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .card-info h3 { font-size: 15px; margin-bottom: 4px; }
+        .card-info p { font-size: 12px; color: var(--muted); line-height: 1.4; }
+        .reward-badge { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--gold); }
+        .btn {
+            background: var(--accent); color: white; border: none; padding: 10px 14px;
+            border-radius: 12px; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap;
+        }
+        .btn:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+        .btn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; }
+        .oracle-box, .game-box {
+            background: var(--card); border-radius: 20px; padding: 18px; text-align: center;
+            border: 1px solid rgba(251, 191, 36, 0.2);
+        }
+        .oracle-icon { font-size: 50px; margin-bottom: 10px; display: block; }
+        .oracle-text { font-size: 15px; line-height: 1.5; margin: 14px 0; min-height: 55px; color: #e2e8f0; }
+        .game-stats { display: flex; justify-content: space-around; margin-bottom: 12px; font-size: 15px; font-weight: 700; }
+        .game-stats span { color: var(--gold); }
+        .grid {
+            display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px;
+            background: #0f172a; padding: 8px; border-radius: 16px; margin: 0 auto 14px;
+            max-width: 340px;
+        }
+        .cell {
+            aspect-ratio: 1; background: #1e293b; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 26px; cursor: pointer; transition: transform 0.15s, background 0.15s;
+        }
+        .cell.selected { background: var(--accent); transform: scale(1.1); box-shadow: 0 0 12px rgba(244,63,94,0.6); }
+        .toast {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(100px);
+            background: #10b981; color: #fff; padding: 12px 20px; border-radius: 12px;
+            font-size: 14px; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+            transition: transform 0.3s ease; z-index: 100; white-space: nowrap;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+        .fact-box {
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid rgba(251, 191, 36, 0.25);
+            border-radius: 16px;
+            padding: 12px 14px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            cursor: pointer;
+            transition: transform 0.15s;
+        }
+        .fact-box:active { transform: scale(0.98); }
+        .fact-content { flex: 1; }
+        .fact-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--gold);
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .fact-text { font-size: 13px; line-height: 1.4; color: #e2e8f0; }
+        .fact-refresh { font-size: 18px; opacity: 0.7; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🎄 Твой новогодний баланс</h1>
+        <div class="balance" id="pointsDisplay">0 <span>снежинок ❄️</span></div>
+    </div>
+    <div class="fact-box" onclick="nextFact()">
+        <div class="fact-content">
+            <div class="fact-label">💌 Факт о нас</div>
+            <div class="fact-text" id="factText"></div>
+        </div>
+        <div class="fact-refresh">↻</div>
+    </div>
+    <div class="tabs">
+        <button class="tab active" onclick="switchTab('oracle', this)">🔮 Шар</button>
+        <button class="tab" onclick="switchTab('game', this)">🎮 Игра</button>
+        <button class="tab" onclick="switchTab('tasks', this)">✨ Задания</button>
+        <button class="tab" onclick="switchTab('shop', this)">🎁 Призы</button>
+    </div>
+    <div id="oracle" class="section active">
+        <div class="oracle-box">
+            <span class="oracle-icon">🔮</span>
+            <h3>Предсказание дня</h3>
+            <p class="oracle-text" id="predictionText">Нажми на кнопку ниже, чтобы узнать, что ждёт тебя в новом году, и получить бонусные снежинки!</p>
+            <button class="btn btn-gold" id="oracleBtn" onclick="getPrediction()">Узнать предсказание (+15 ❄️)</button>
+        </div>
+    </div>
+    <div id="game" class="section">
+        <div class="game-box">
+            <div class="game-stats">
+                <div>Ходы: <span id="movesLeft">15</span></div>
+                <div>Очки: <span id="gameScore">0</span></div>
+            </div>
+            <div class="grid" id="gameGrid"></div>
+            <div id="gameControls">
+                <p style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">Нажми на фишку, затем на соседнюю, чтобы собрать 3 в ряд!</p>
+                <button class="btn" onclick="initGame()">🔄 Перемешать заново</button>
+            </div>
+        </div>
+    </div>
+    <div id="tasks" class="section"></div>
+    <div id="shop" class="section"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+    const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+    const isTg = Boolean(tg && tg.initData);
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let points = parseInt(urlParams.get('pts')) || 0;
+    let doneTasks = (urlParams.get('done') || '').split(',').filter(Boolean);
+    let predUsed = urlParams.get('pred') === '1';
+    let gameUsed = urlParams.get('game') === '1';
+
+    const PREDICTIONS = [
+        "В 2027 году нас ждет очень крутая поездка!",
+        "Звёзды говорят, что в январе исполнится твоё давнее желание — главное, намекнуть о нём нужному человеку(мне) 😉",
+        "Этот год принесёт тебе столько поводов для смеха, что пресс накачается сам собой.",
+        "Готовься: впереди год уютных вечеров, вкусной еды и приятных сюрпризов без повода.",
+        "Твоя главная суперсила в новом году — оказываться в нужном месте в нужное время.",
+        "Сегодня случиться что-то прекрасное)"
+    ];
+
+    const TASKS = [
+        { id: 't1', title: 'Обнимашки без повода', desc: 'Подойти и крепко обнять меня на 30 секунд', reward: 35 },
+        { id: 't2', title: 'Новогодний плейлист', desc: 'Включить любимую новогоднюю песню и кайфануть', reward: 35 },
+        { id: 't3', title: 'Секретное селфи', desc: 'Прислать мне в чат смешное или милое селфи прямо сейчас', reward: 35 },
+        { id: 't4', title: 'Чайная церемония', desc: 'Заварить себе вкусный чай и отдохнуть', reward: 35 },
+        { id: 't5', title: 'Coffee break', desc: 'Пойти прогуляться и выпить согревающий кофи (напиши мне и дам денюжку)', reward: 40}
+    ];
+
+    const SHOP = [
+        { id: 's1', title: '💆‍♀️ Массаж спины (20 мин)', desc: 'Сертификат на расслабляющий массаж в любое время', cost: 50 },
+        { id: 's2', title: '🎬 Выбор фильма на вечер', desc: 'Смотрим то, что выберешь ты, без единого спора', cost: 40 },
+        { id: 's3', title: '🥐 Завтрак в постель', desc: 'Кофе, круассаны или сырники прямо утром в кровать', cost: 80 },
+        { id: 's4', title: '🍔 Я хочу вкусно и точка', desc: 'Поход во вкусно и точка когда угодно', cost: 90 },
+        { id: 's5', title: '🍕 Заказ любимой доставки', desc: 'Любые роллы, пицца или вкусняшки за мой счёт', cost: 120 },
+        { id: 's6', title: '👑 Исполнение одного желания', desc: 'Любое желание по твоему выбору', cost: 200 }
+    ];
+
+    function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.innerText = msg;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    function sendToBot(payload) {
+        if (isTg) { tg.sendData(JSON.stringify(payload)); }
+        else { renderAll(); }
+    }
+
+    function renderAll() {
+        document.getElementById('pointsDisplay').innerHTML = `${points} <span>снежинок ❄️</span>`;
+        if (predUsed) {
+            const btn = document.getElementById('oracleBtn');
+            btn.disabled = true; btn.innerText = "Получено сегодня ✓";
+        }
+        const tc = document.getElementById('tasks'); tc.innerHTML = '';
+        TASKS.forEach(t => {
+            const isDone = doneTasks.includes(t.id);
+            tc.innerHTML += `<div class="card"><div class="card-info"><h3>${t.title}</h3><p>${t.desc}</p><span class="reward-badge">+${t.reward} ❄️</span></div><button class="btn" ${isDone ? 'disabled' : ''} onclick="completeTask('${t.id}', '${t.title}', ${t.reward})">${isDone ? 'Выполнено ✓' : 'Сделано!'}</button></div>`;
+        });
+        const sc = document.getElementById('shop'); sc.innerHTML = '';
+        SHOP.forEach(s => {
+            const canBuy = points >= s.cost;
+            sc.innerHTML += `<div class="card"><div class="card-info"><h3>${s.title}</h3><p>${s.desc}</p><span class="reward-badge">Цена: ${s.cost} ❄️</span></div><button class="btn btn-gold" ${!canBuy ? 'disabled' : ''} onclick="buyItem('${s.id}', '${s.title}', ${s.cost})">Обменять</button></div>`;
+        });
+    }
+
+    function getPrediction() {
+        if (predUsed) return;
+        const txt = PREDICTIONS[Math.floor(Math.random() * PREDICTIONS.length)];
+        document.getElementById('predictionText').innerText = txt;
+        predUsed = true; points += 15;
+        const btn = document.getElementById('oracleBtn');
+        btn.disabled = true; btn.innerText = isTg ? "Сохраняем..." : "Получено сегодня ✓";
+        if (isTg) { setTimeout(() => sendToBot({ action: 'prediction', reward: 15, text: txt }), 2500); }
+        else { showToast("🔮 +15 ❄️ за предсказание!"); renderAll(); }
+    }
+
+    function completeTask(id, title, reward) {
+        if (doneTasks.includes(id)) return;
+        doneTasks.push(id); points += reward;
+        showToast(`✨ +${reward} ❄️ за «${title}»`);
+        sendToBot({ action: 'task', id, title, reward });
+    }
+
+    function buyItem(id, title, cost) {
+        if (points < cost) return;
+        points -= cost;
+        showToast(`🎁 Куплено: ${title} (-${cost} ❄️)`);
+        sendToBot({ action: 'buy', id, title, cost });
+    }
+    const ICONS = ['🎄', '🎁', '❄️', '⭐', '🔔', '🧸'];
+    let board = [], selectedIdx = null, score = 0, moves = 15, gameOver = false;
+
+    function initGame() {
+        if (gameUsed) {
+            document.getElementById('gameGrid').style.display = 'none';
+            document.querySelector('.game-stats').style.display = 'none';
+            document.getElementById('gameControls').innerHTML = `
+                <span style="font-size: 48px; display: block; margin-bottom: 12px;">🎮</span>
+                <h3 style="margin-bottom: 8px;">Попытка на сегодня использована</h3>
+                <p style="font-size: 14px; color: var(--muted); line-height: 1.5;">
+                    Ты уже забрала снежинки за сегодняшнюю партию! Возвращайся завтра, чтобы сыграть ещё раз ✨
+                </p>
+            `;
+            return;
+        }
+        score = 0; moves = 15; selectedIdx = null; gameOver = false;
+        document.getElementById('gameControls').innerHTML = `<p style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">Нажми на фишку, затем на соседнюю, чтобы собрать 3 в ряд!</p><button class="btn" onclick="initGame()">🔄 Перемешать заново</button>`;
+        do {
+            board = Array.from({ length: 36 }, () => ICONS[Math.floor(Math.random() * ICONS.length)]);
+        } while (findMatches().size > 0);
+        renderGrid();
+    }
+
+    function renderGrid() {
+        document.getElementById('movesLeft').innerText = moves;
+        document.getElementById('gameScore').innerText = score;
+        const grid = document.getElementById('gameGrid');
+        grid.innerHTML = '';
+        board.forEach((icon, i) => {
+            const cell = document.createElement('div');
+            cell.className = 'cell' + (selectedIdx === i ? ' selected' : '');
+            cell.innerText = icon;
+            cell.onclick = () => onCellClick(i);
+            grid.appendChild(cell);
+        });
+    }
+
+    function onCellClick(idx) {
+        if (gameOver) return;
+        if (selectedIdx === null) { selectedIdx = idx; renderGrid(); return; }
+        if (selectedIdx === idx) { selectedIdx = null; renderGrid(); return; }
+
+        const r1 = Math.floor(selectedIdx / 6), c1 = selectedIdx % 6;
+        const r2 = Math.floor(idx / 6), c2 = idx % 6;
+        const isAdjacent = Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+
+        if (!isAdjacent) { selectedIdx = idx; renderGrid(); return; }
+
+        [board[selectedIdx], board[idx]] = [board[idx], board[selectedIdx]];
+        const matches = findMatches();
+
+        if (matches.size > 0) {
+            selectedIdx = null;
+            moves--;
+            resolveMatches();
+            if (moves <= 0) finishGame();
+        } else {
+            [board[selectedIdx], board[idx]] = [board[idx], board[selectedIdx]];
+            selectedIdx = null;
+            renderGrid();
+        }
+    }
+
+    function findMatches() {
+        const matched = new Set();
+        for (let r = 0; r < 6; r++) {
+            for (let c = 0; c < 4; c++) {
+                const i = r * 6 + c;
+                if (board[i] && board[i] === board[i+1] && board[i] === board[i+2]) {
+                    matched.add(i); matched.add(i+1); matched.add(i+2);
+                }
+            }
+        }
+        for (let c = 0; c < 6; c++) {
+            for (let r = 0; r < 4; r++) {
+                const i = r * 6 + c;
+                if (board[i] && board[i] === board[i+6] && board[i] === board[i+12]) {
+                    matched.add(i); matched.add(i+6); matched.add(i+12);
+                }
+            }
+        }
+        return matched;
+    }
+
+    function resolveMatches() {
+        let matches = findMatches();
+        while (matches.size > 0) {
+            score += matches.size * 10;
+            matches.forEach(i => board[i] = null);
+            for (let c = 0; c < 6; c++) {
+                let col = [];
+                for (let r = 0; r < 6; r++) if (board[r * 6 + c]) col.push(board[r * 6 + c]);
+                while (col.length < 6) col.unshift(ICONS[Math.floor(Math.random() * ICONS.length)]);
+                for (let r = 0; r < 6; r++) board[r * 6 + c] = col[r];
+            }
+            matches = findMatches();
+        }
+        renderGrid();
+    }
+
+    function finishGame() {
+        gameOver = true;
+        const earned = Math.max(5, Math.floor(score / 20));
+        document.getElementById('gameControls').innerHTML = `
+            <p style="margin-bottom: 10px; font-weight: 600;">Игра окончена! Ты заработала <span style="color:var(--gold)">+${earned} ❄️</span></p>
+            <button class="btn btn-gold" onclick="claimGameReward(${earned})">Забрать ${earned} ❄️ в копилку</button>
+        `;
+    }
+
+    function claimGameReward(reward) {
+        if (gameUsed) return;
+        gameUsed = true;
+        points += reward;
+        showToast(`🎮 +${reward} ❄️ за игру 3 в ряд!`);
+        initGame();
+        sendToBot({ action: 'game', reward });
+    }
+
+    function switchTab(tabId, el) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        el.classList.add('active');
+    }
+
+    for (let i = 0; i < 20; i++) {
+        let flake = document.createElement('div');
+        flake.className = 'snowflake'; flake.innerText = '❄';
+        flake.style.left = Math.random() * 100 + 'vw';
+        flake.style.animationDuration = (Math.random() * 5 + 5) + 's';
+        flake.style.fontSize = (Math.random() * 10 + 10) + 'px';
+        document.body.appendChild(flake);
+    }
+        // --- ТВОИ ФАКТЫ ОБ ОТНОШЕНИЯХ (ЗАМЕНИ НА ВАШИ РЕАЛЬНЫЕ) ---
+    const LOVE_FACTS = [
+        "Мы уже 530 дней как вместе 💃🏼🕺🏽",
+        "Мы побывали вместе в 54 местах ❤️",
+        "Когда мы видимся у меня поднимается не только настроение 😏",
+        "Даже самый обычный день рядом с тобой превращается в маленький праздник ✨",
+        "Наши сюси-пуси лечат лучше любого психолога (кроме тебя) 🥰"
+    ];
+
+    let currentFactIdx = Math.floor(Math.random() * LOVE_FACTS.length);
+
+    function nextFact() {
+        currentFactIdx = (currentFactIdx + 1) % LOVE_FACTS.length;
+        document.getElementById('factText').innerText = LOVE_FACTS[currentFactIdx];
+    }
+
+    document.getElementById('factText').innerText = LOVE_FACTS[currentFactIdx];
+
+    initGame();
+    renderAll();
+</script>
+</body>
+</html>
